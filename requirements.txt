@@ -1,0 +1,9 @@
+requests
+kafka-python
+pyspark
+psycopg2-binary
+pandas
+streamlit
+sqlalchemy
+dbt-postgres
+python-dotenv

@@ -1,0 +1,62 @@
+services:
+  redpanda:
+    image: redpandadata/redpanda:latest
+    container_name: redpanda
+    command:
+      - redpanda
+      - start
+      - --overprovisioned
+      - --smp=1
+      - --memory=1G
+      - --reserve-memory=0M
+      - --node-id=0
+      - --check=false
+      - --kafka-addr=internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr=internal://redpanda:9092,external://localhost:19092
+    ports:
+      - "19092:19092"
+      - "9644:9644"
+
+  postgres:
+    image: postgres:15
+    container_name: crypto_postgres
+    environment:
+      POSTGRES_USER: crypto_user
+      POSTGRES_PASSWORD: crypto_pass
+      POSTGRES_DB: crypto_db
+    ports:
+      - "5433:5432"
+    volumes:
+      - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql
+
+  pgadmin:
+    image: dpage/pgadmin4
+    container_name: crypto_pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@crypto.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+    ports:
+      - "5050:80"
+    
+  crypto_consumer:
+    image: python:3.12
+    container_name: crypto_consumer
+    working_dir: /app
+    volumes:
+      - .:/app
+    command: bash -c "pip install kafka-python psycopg2-binary && python spark/crypto_consumer.py"
+    depends_on:
+      - redpanda
+      - postgres  
+
+  crypto_dashboard:
+    image: python:3.12
+    container_name: crypto_dashboard
+    working_dir: /app
+    volumes:
+      - .:/app
+    command: bash -c "pip install streamlit pandas psycopg2-binary && streamlit run dashboard/app.py --server.address=0.0.0.0 --server.port=8501"
+    ports:
+      - "8501:8501"
+    depends_on:
+      - postgres    
